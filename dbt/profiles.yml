@@ -20,4 +20,4 @@ consumer_credit:
       secrets:
         - type: s3
           provider: credential_chain
-          region: "{{ env_var('AWS_REGION', 'us-east-1') }}"
+          region: "{{ env_var('AWS_REGION', 'us-east-2') }}"
