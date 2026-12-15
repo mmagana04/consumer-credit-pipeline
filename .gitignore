@@ -10,7 +10,7 @@ __pycache__/
 *.pyc
 
 # data (regenerate with extract/generate_loans.py)
-data/
+/data/
 
 # dbt
 dbt/target/
