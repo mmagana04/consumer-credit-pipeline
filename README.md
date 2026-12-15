@@ -2,7 +2,11 @@
 
 An end-to-end ELT pipeline that extracts consumer loan and payment records with **Python**, lands them in an **AWS S3** raw zone with **boto3**, and transforms them with **dbt Core** into tested models for **credit risk, 30/60/90-day delinquency, and loan vintage performance**.
 
-> **Status:** 🚧 In progress. Extract, load, transform, and test layers are complete and running against S3. Dashboard and orchestration are next.
+> **Status:** 🚧 In progress. Extract, load, transform, test, and dashboard layers are complete. Orchestration is next.
+
+### 🔗 [Live dashboard → miguel-credit-risk.streamlit.app](https://miguel-credit-risk.streamlit.app)
+
+![Consumer credit risk dashboard](docs/dashboard.png)
 
 ---
 
@@ -95,6 +99,7 @@ Real consumer loan payment histories are private, so `extract/generate_loans.py`
 | Extract | Python, `requests`, `pandas`, `numpy` |
 | Load | AWS S3, `boto3`, AWS CLI, IAM |
 | Transform & test | dbt Core 1.x, DuckDB (`dbt-duckdb`), SQL |
+| Dashboard | Streamlit, Altair, Streamlit Community Cloud |
 | Version control | Git, GitHub |
 | Dev environment | VS Code, Python venv, AI coding assistants (Claude Code) |
 
@@ -179,7 +184,7 @@ dbt show --select mart_delinquency_rates --limit 20
 - [x] dbt staging → intermediate → marts
 - [x] 24 data-quality tests (generic + custom)
 - [x] dbt reading directly from S3
-- [ ] Dashboard on top of the marts
+- [x] Interactive Streamlit dashboard, deployed on Streamlit Community Cloud
 - [ ] Orchestration with GitHub Actions
 - [ ] Incremental models for payments
 - [ ] Least-privilege IAM policy scoped to the single bucket
