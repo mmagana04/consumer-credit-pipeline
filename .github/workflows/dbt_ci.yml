@@ -1,0 +1,59 @@
+# CI/CD for the consumer credit pipeline.
+#
+# On every push, pull request, manual run, and weekly schedule, GitHub spins up a
+# fresh Linux machine, installs the project, and runs `dbt build` (all models + all
+# data tests). If any test fails, the run fails and GitHub flags it.
+#
+# Data source:
+#   - If AWS secrets are configured, dbt reads the raw data straight from S3.
+#   - Otherwise (e.g. a fork without secrets), it generates the synthetic data locally.
+
+name: dbt build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:          # "Run workflow" button in the Actions tab
+  schedule:
+    - cron: "0 13 * * 1"      # every Monday 13:00 UTC (7am Chicago)
+
+jobs:
+  dbt-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-2' }}
+      S3_BUCKET: ${{ vars.S3_BUCKET }}
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: dbt build + test (reading raw data from S3)
+        if: env.AWS_ACCESS_KEY_ID != '' && env.S3_BUCKET != ''
+        working-directory: dbt
+        env:
+          RAW_DATA_PATH: s3://${{ vars.S3_BUCKET }}/raw
+        run: dbt build --target s3
+
+      - name: Generate synthetic data (no AWS secrets configured)
+        if: env.AWS_ACCESS_KEY_ID == '' || env.S3_BUCKET == ''
+        run: python extract/generate_loans.py
+
+      - name: dbt build + test (local data)
+        if: env.AWS_ACCESS_KEY_ID == '' || env.S3_BUCKET == ''
+        working-directory: dbt
+        run: dbt build
