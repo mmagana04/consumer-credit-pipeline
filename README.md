@@ -1,8 +1,10 @@
 # Fintech Consumer Credit & Loan Pipeline
 
+[![dbt build](https://github.com/mmagana04/consumer-credit-pipeline/actions/workflows/dbt_ci.yml/badge.svg)](https://github.com/mmagana04/consumer-credit-pipeline/actions/workflows/dbt_ci.yml)
+
 An end-to-end ELT pipeline that extracts consumer loan and payment records with **Python**, lands them in an **AWS S3** raw zone with **boto3**, and transforms them with **dbt Core** into tested models for **credit risk, 30/60/90-day delinquency, and loan vintage performance**.
 
-> **Status:** 🚧 In progress. Extract, load, transform, test, and dashboard layers are complete. Orchestration is next.
+> **Status:** ✅ Complete. Extract, load, transform, test, dashboard, and CI/CD layers are all live. GitHub Actions rebuilds and tests the pipeline from S3 on every push and every Monday.
 
 ### 🔗 [Live dashboard → miguel-credit-risk.streamlit.app](https://miguel-credit-risk.streamlit.app)
 
@@ -19,7 +21,8 @@ flowchart LR
     C -->|dbt-duckdb reads S3| D[Staging<br/>clean + type cast]
     D --> E[Intermediate<br/>days late, loan DPD]
     E --> F[Marts<br/>delinquency, vintage,<br/>borrower risk]
-    F --> G[Dashboards / analysis]
+    F --> G[Streamlit dashboard]
+    H[GitHub Actions CI] -.->|dbt build + tests<br/>on push & weekly| D
 ```
 
 ---
@@ -71,7 +74,7 @@ Delinquency on the **open loan book** as of the reporting date (Oct 31, 2026): *
 
 ## Data quality
 
-**24 automated tests** run on every `dbt build`:
+**24 automated tests** run on every `dbt build`, locally and in CI:
 - **Generic tests:** `unique`, `not_null`, `accepted_values`, and `relationships` (every loan has a borrower, every payment has a loan)
 - **Custom tests:**
   - delinquency rates stay between 0 and 1, and DPD60 ≤ DPD30
@@ -100,6 +103,7 @@ Real consumer loan payment histories are private, so `extract/generate_loans.py`
 | Load | AWS S3, `boto3`, AWS CLI, IAM |
 | Transform & test | dbt Core 1.x, DuckDB (`dbt-duckdb`), SQL |
 | Dashboard | Streamlit, Altair, Streamlit Community Cloud |
+| Orchestration / CI | GitHub Actions (push, pull request, weekly schedule) |
 | Version control | Git, GitHub |
 | Dev environment | VS Code, Python venv, AI coding assistants (Claude Code) |
 
@@ -121,6 +125,12 @@ consumer-credit-pipeline/
 │   ├── macros/                # reporting date, delinquency buckets
 │   ├── dbt_project.yml
 │   └── profiles.yml           # local + s3 targets (no secrets)
+├── dashboard/
+│   ├── app.py                 # Streamlit dashboard
+│   ├── export_marts.py        # exports dbt marts for the dashboard
+│   └── data/                  # mart exports (serving layer)
+├── .github/workflows/
+│   └── dbt_ci.yml             # CI: dbt build + tests from S3
 ├── requirements.txt
 └── .env.example
 ```
@@ -174,6 +184,7 @@ dbt show --select mart_delinquency_rates --limit 20
 - **Keep up with tool deprecations.** dbt moved generic test parameters under an `arguments:` key, so I migrated the schema tests to the new format.
 - **Cloud config has to agree everywhere.** The AWS CLI, the S3 bucket and the dbt profile all needed the same region (`us-east-2`).
 - **Credential hygiene.** I used a dedicated IAM user for the pipeline (not the root account), stored keys only in the AWS CLI credential chain (never in code or `.env`), git-ignored all local config, and rotated keys when they were exposed.
+- **Least privilege in CI.** GitHub Actions uses its own IAM user that can only *read* one bucket, with keys stored as encrypted GitHub secrets. The workflow also falls back to generating data locally if no secrets are configured, so forks still pass.
 
 ---
 
@@ -185,9 +196,9 @@ dbt show --select mart_delinquency_rates --limit 20
 - [x] 24 data-quality tests (generic + custom)
 - [x] dbt reading directly from S3
 - [x] Interactive Streamlit dashboard, deployed on Streamlit Community Cloud
-- [ ] Orchestration with GitHub Actions
+- [x] CI/CD with GitHub Actions (push, pull request, weekly schedule)
+- [x] Least-privilege IAM policy scoped to the single bucket
 - [ ] Incremental models for payments
-- [ ] Least-privilege IAM policy scoped to the single bucket
 
 ---
 
